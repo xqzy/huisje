@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handleiding Huisje Verlichting (A5)</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    @page {
+      size: 148mm 210mm;
+      margin: 0;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1c2430;
+      background: #d8d3c8;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Screen toolbar (hidden when printing) */
+    .screen-toolbar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #1c2c3b;
+      color: #ffffff;
+      flex-wrap: wrap;
+    }
+
+    .screen-toolbar button,
+    .screen-toolbar a {
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 9px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn-print {
+      background: #15803d;
+      color: #ffffff;
+    }
+
+    .btn-print:hover {
+      background: #166534;
+    }
+
+    .btn-back {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .screen-hint {
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .sheet-wrapper {
+      display: flex;
+      justify-content: center;
+      padding: 20px 12px 32px;
+    }
+
+    /* Exact A5 Portrait Card (148mm x 210mm) */
+    .a5-card {
+      width: 148mm;
+      height: 210mm;
+      background: #f5f1e8;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Header with Twilight Train & House Scene */
+    .card-hero {
+      background: #1c2c3b;
+      color: #ffffff;
+      padding: 3.6mm 6mm 2mm;
+      border-bottom: 1.2mm solid #d97706;
+      text-align: center;
+    }
+
+    .card-hero h1 {
+      margin: 0;
+      font-size: 18pt;
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .card-hero .hero-sub {
+      margin: 0.8mm 0 1.6mm;
+      font-size: 10.8pt;
+      font-weight: 600;
+      color: #fcd34d;
+    }
+
+    .hero-img {
+      display: block;
+      width: 78mm;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    /* Main Steps Body */
+    .card-body {
+      flex: 1;
+      padding: 3.2mm 6.5mm 1.5mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 2mm;
+    }
+
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.9mm;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 3mm;
+      background: #ffffff;
+      border: 0.45mm solid #d8d1c3;
+      border-radius: 2.8mm;
+      padding: 2mm 3mm;
+    }
+
+    .step-num {
+      width: 8mm;
+      height: 8mm;
+      border-radius: 50%;
+      background: #1c2c3b;
+      color: #fcd34d;
+      font-size: 13pt;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 0.2mm;
+    }
+
+    .step-num.step-save {
+      background: #15803d;
+      color: #ffffff;
+    }
+
+    .step-content {
+      font-size: 11pt;
+      line-height: 1.24;
+    }
+
+    .step-title {
+      display: block;
+      font-size: 12.2pt;
+      font-weight: 800;
+      color: #1c2c3b;
+      margin-bottom: 0.2mm;
+    }
+
+    .badge-btn {
+      display: inline-block;
+      background: #ecfdf3;
+      color: #14532d;
+      border: 0.35mm solid #86efac;
+      border-radius: 1.4mm;
+      padding: 0 1.4mm;
+      font-weight: 700;
+    }
+
+    .badge-url {
+      font-weight: 700;
+      color: #1c2c3b;
+      text-decoration: underline;
+    }
+
+    /* Safety Tip Box */
+    .tip-box {
+      background: #fffbeb;
+      border: 0.5mm solid #f59e0b;
+      border-radius: 2.8mm;
+      padding: 2mm 3.2mm;
+      font-size: 10.5pt;
+      line-height: 1.24;
+      color: #78350f;
+    }
+
+    .tip-box strong {
+      color: #92400e;
+    }
+
+    /* Bottom Side-Profile Train Strip */
+    .card-footer {
+      padding: 1mm 6mm 3mm;
+      text-align: center;
+    }
+
+    .footer-train {
+      display: block;
+      width: 104mm;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    @media print {
+      html,
+      body {
+        background: #f5f1e8;
+        width: 148mm;
+        height: 210mm;
+      }
+
+      .screen-toolbar {
+        display: none !important;
+      }
+
+      .sheet-wrapper {
+        padding: 0;
+        display: block;
+      }
+
+      .a5-card {
+        box-shadow: none;
+        width: 148mm;
+        height: 210mm;
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-toolbar">
+    <a class="btn-back" href="./index.html">← Terug naar app</a>
+    <button class="btn-print" type="button" onclick="window.print()">Afdrukken op A5</button>
+    <span class="screen-hint">Tip: kies bij afdrukken papierformaat <strong>A5</strong> en schaal <strong>100%</strong>.</span>
+  </div>
+
+  <div class="sheet-wrapper">
+    <article class="a5-card">
+      <header class="card-hero">
+        <h1>Huisje Verlichting</h1>
+        <p class="hero-sub">Korte handleiding — lichtschema instellen</p>
+        <img
+          src="./assets/train-house-banner.jpg"
+          alt="Modeltrein bij verlicht huisje"
+          class="hero-img"
+        />
+      </header>
+
+      <div class="card-body">
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">1</span>
+            <div class="step-content">
+              <span class="step-title">USB-kabel aansluiten</span>
+              Steek de USB-kabel van het huisje in de laptop.
+            </div>
+          </li>
+
+          <li class="step">
+            <span class="step-num">2</span>
+            <div class="step-content">
+              <span class="step-title">App openen</span>
+              Klik op <strong>Huisje</strong> op het bureaublad, of open in Chrome/Edge:
+              <span class="badge-url">xqzy.github.io/huisje</span>
+            </div>
+          </li>
+
+          <li class="step">
+            <span class="step-num">3</span>
+            <div class="step-content">
+              <span class="step-title">Verbinden met het huisje</span>
+              Klik op <span class="badge-btn">Verbind met huisje</span> en kies de poort.
+              Geen huisje gevonden? Klik op <strong>Volgende poort proberen</strong>.
+            </div>
+          </li>
+
+          <li class="step">
+            <span class="step-num">4</span>
+            <div class="step-content">
+              <span class="step-title">Snelheid &amp; lampjes instellen</span>
+              Kies hoe lang <strong>1 dag (24 uur)</strong> duurt.
+              Klik op <strong>Aanpassen</strong> voor naam of tijden, of op <strong>Test lampje</strong> om het lampje te zien.
+            </div>
+          </li>
+
+          <li class="step">
+            <span class="step-num step-save">5</span>
+            <div class="step-content">
+              <span class="step-title">Opslaan &amp; kabel eruit</span>
+              Klik onderaan op <span class="badge-btn">Opslaan in huisje</span>.
+              Bij de groene melding onthoudt het huisje alles en mag de kabel eruit!
+            </div>
+          </li>
+        </ol>
+
+        <div class="tip-box">
+          <strong>Handige tip:</strong> Iets fout gezet? Met
+          <strong>Standaard schema herstellen</strong> zet je altijd veilig alles terug.
+        </div>
+      </div>
+
+      <footer class="card-footer">
+        <img
+          src="./assets/train-strip.jpg"
+          alt="Stoomtrein met rijtuigen op spoor"
+          class="footer-train"
+        />
+      </footer>
+    </article>
+  </div>
+</body>
+</html>

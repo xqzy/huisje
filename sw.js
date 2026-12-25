@@ -1,4 +1,4 @@
-const CACHE_NAME = 'huisje-verlichting-v2';
+const CACHE_NAME = 'huisje-verlichting-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,9 @@ const ASSETS = [
   './app.js',
   './manifest.webmanifest',
   './icon.svg',
+  './handleiding-a5.html',
+  './assets/train-house-banner.jpg',
+  './assets/train-strip.jpg',
 ];
 
 self.addEventListener('install', (event) => {
