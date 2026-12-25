@@ -1,4 +1,4 @@
-const CACHE_NAME = 'huisje-verlichting-v3';
+const CACHE_NAME = 'huisje-verlichting-v4';
 const ASSETS = [
   './',
   './index.html',

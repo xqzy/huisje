@@ -1506,8 +1506,14 @@
   });
   el.btnResetDefaults.addEventListener('click', resetToDefaults);
 
-  // Cleanly detect physical USB disconnect
+  // Cleanly detect physical USB connect & disconnect for remembered ports
   if ('serial' in navigator) {
+    navigator.serial.addEventListener('connect', () => {
+      if (state.mode === 'disconnected') {
+        tryAutoReconnect();
+      }
+    });
+
     navigator.serial.addEventListener('disconnect', (ev) => {
       if (serial.port && ev.target === serial.port) {
         serial.close();
