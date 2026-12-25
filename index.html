@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Huisje Verlichting — Tijdschema instellen</title>
+  <meta name="theme-color" content="#1d2b3a" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🏠</div>
+        <div>
+          <h1>Huisje Verlichting</h1>
+          <p class="subtitle">Eenvoudig het 24-uurs lichtschema en de snelheid instellen</p>
+        </div>
+      </div>
+      <div id="connection-pill" class="pill pill-offline" role="status" aria-live="polite">
+        <span class="pill-dot"></span>
+        <span id="connection-pill-text">Niet verbonden</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Browser warning (shown only when Web Serial is unavailable, e.g. Safari/Firefox) -->
+    <section id="browser-warning" class="alert alert-warning hidden" role="alert">
+      <div class="alert-title">Gebruik Google Chrome of Microsoft Edge</div>
+      <p>
+        Deze browser ondersteunt geen USB-verbinding met het huisje.
+        Open deze pagina in <strong>Google Chrome</strong> of <strong>Microsoft Edge</strong> om het huisje aan te sluiten.
+        Je kunt de app wel alvast bekijken in de <strong>Demo-modus</strong> hieronder.
+      </p>
+    </section>
+
+    <!-- 1. Connection Card -->
+    <section class="card connection-card" aria-labelledby="conn-heading">
+      <div class="card-header">
+        <div>
+          <h2 id="conn-heading">1. Verbinding met het huisje</h2>
+          <p id="conn-help-text" class="muted">
+            Sluit de USB-kabel van het huisje aan op de laptop en klik op de groene knop.
+          </p>
+        </div>
+        <div class="conn-actions">
+          <button id="btn-connect" class="btn btn-primary btn-lg" type="button">
+            Verbind met huisje
+          </button>
+          <button id="btn-connect-all" class="btn btn-secondary" type="button" title="Toon alle COM/USB-poorten om ze één voor één te proberen">
+            Alle poorten tonen
+          </button>
+          <button id="btn-disconnect" class="btn btn-outline hidden" type="button">
+            Verbinding verbreken
+          </button>
+          <button id="btn-demo" class="btn btn-ghost" type="button">
+            Demo-modus (zonder huisje)
+          </button>
+        </div>
+      </div>
+
+      <!-- Live connection feedback / port retry helper -->
+      <div id="conn-banner" class="conn-banner hidden" role="status" aria-live="polite">
+        <div class="conn-banner-body">
+          <strong id="conn-banner-title"></strong>
+          <p id="conn-banner-msg"></p>
+        </div>
+        <div id="conn-banner-actions" class="conn-banner-actions hidden">
+          <button id="btn-retry-port" class="btn btn-warning" type="button">
+            Volgende poort proberen
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Live Preview & Clock -->
+    <section id="section-preview" class="card preview-card">
+      <div class="preview-top">
+        <div>
+          <h2>2. Kijk live mee op het huisje</h2>
+          <p class="muted">
+            Sleep de schuifbalk of klik op een moment van de dag om direct op het huisje te zien welke lampjes branden.
+          </p>
+        </div>
+        <div class="clock-box" aria-label="Huidige gesimuleerde tijd">
+          <span class="clock-label">Tijd in het huisje</span>
+          <span id="live-clock" class="clock-time">00:00</span>
+          <span id="live-lights-count" class="clock-sub">0 lampjes aan</span>
+        </div>
+      </div>
+
+      <div id="test-mode-banner" class="test-banner hidden" role="status">
+        <div>
+          <strong>Testmodus actief:</strong>
+          <span id="test-mode-label">Lampje wordt getest op het huisje.</span>
+        </div>
+        <button id="btn-stop-test" class="btn btn-secondary btn-sm" type="button">
+          Terug naar tijdschema
+        </button>
+      </div>
+
+      <div class="scrubber-row">
+        <label for="time-scrubber" class="sr-only">Spring naar tijdstip</label>
+        <span class="scrubber-edge">00:00</span>
+        <input id="time-scrubber" type="range" min="0" max="1439" step="5" value="1200" />
+        <span class="scrubber-edge">23:55</span>
+      </div>
+
+      <div class="quick-jumps">
+        <span class="quick-label">Snel springen naar:</span>
+        <button class="btn btn-chip" type="button" data-jump="480">08:00 Ochtend</button>
+        <button class="btn btn-chip" type="button" data-jump="1095">18:15 Avondeten</button>
+        <button class="btn btn-chip" type="button" data-jump="1230">20:30 TV-avond</button>
+        <button class="btn btn-chip" type="button" data-jump="1385">23:05 Naar bed</button>
+        <button id="btn-test-all" class="btn btn-chip btn-chip-accent" type="button">
+          Alle lampjes aan (test)
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Cycle Duration / Speed -->
+    <section id="section-speed" class="card">
+      <h2>3. Hoe lang duurt 1 hele dag (24 uur)?</h2>
+      <p class="muted">
+        Kies hoe snel een volledige dag van 24 uur in echte tijd voorbijgaat.
+      </p>
+
+      <div class="preset-grid" role="group" aria-label="Standaard dagduur kiezen">
+        <button class="btn btn-preset" type="button" data-cycle="60">1 min</button>
+        <button class="btn btn-preset" type="button" data-cycle="120">2 min</button>
+        <button class="btn btn-preset" type="button" data-cycle="300">5 min</button>
+        <button class="btn btn-preset" type="button" data-cycle="428">7 min <small>(standaard)</small></button>
+        <button class="btn btn-preset" type="button" data-cycle="600">10 min</button>
+        <button class="btn btn-preset" type="button" data-cycle="900">15 min</button>
+        <button class="btn btn-preset" type="button" data-cycle="1800">30 min</button>
+        <button class="btn btn-preset" type="button" data-cycle="3600">1 uur</button>
+      </div>
+
+      <div class="custom-duration">
+        <div class="custom-duration-inputs">
+          <label for="input-minutes"><strong>Zelf instellen:</strong></label>
+          <div class="number-group">
+            <input id="input-minutes" type="number" min="0" max="1440" value="7" />
+            <span>minuten</span>
+          </div>
+          <div class="number-group">
+            <input id="input-seconds" type="number" min="0" max="59" value="8" />
+            <span>seconden</span>
+          </div>
+          <span class="hint-inline">(tussen 30 sec en 24 uur)</span>
+        </div>
+
+        <label class="toggle-row" for="chk-fast-daytime">
+          <input id="chk-fast-daytime" type="checkbox" checked />
+          <span class="toggle-text">
+            <strong>Overdag (00:00 – 18:00) versnellen</strong>
+            <span class="muted small-block">
+              Omdat overdag bijna alle lampjes uit staan, loopt de dag sneller door zodat de gezellige avond langer duurt.
+            </span>
+          </span>
+        </label>
+
+        <div id="speed-breakdown" class="breakdown-box" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 4. 24-Hour Schedule per Room -->
+    <section id="section-schedule" class="card">
+      <div class="schedule-header">
+        <div>
+          <h2>4. Tijdschema per kamer (24 uur)</h2>
+          <p class="muted">
+            Klik op een kamer of op <strong>Wijzig tijden</strong> om aan te passen wanneer het lampje aan en uit gaat.
+            Gebruik <strong>Test lampje</strong> om te zien welk lampje bij die kamer hoort.
+          </p>
+        </div>
+        <button id="btn-reset-defaults" class="btn btn-outline btn-sm" type="button">
+          Standaard schema herstellen
+        </button>
+      </div>
+
+      <!-- Shared 24-hour ruler header (desktop) -->
+      <div class="timeline-legend" aria-hidden="true">
+        <div class="legend-room-col">Kamer</div>
+        <div class="legend-bar-col">
+          <span>00:00</span>
+          <span>06:00</span>
+          <span>12:00</span>
+          <span class="evening-mark">18:00</span>
+          <span>24:00</span>
+        </div>
+      </div>
+
+      <div id="rooms-list" class="rooms-list"></div>
+    </section>
+  </main>
+
+  <!-- Sticky Save Bar -->
+  <footer id="save-bar" class="save-bar" role="region" aria-label="Opslaan">
+    <div class="container save-bar-inner">
+      <div class="save-status">
+        <span id="save-status-dot" class="save-dot"></span>
+        <span id="save-status-text">Geen onopgeslagen wijzigingen.</span>
+      </div>
+      <div class="save-actions">
+        <button id="btn-discard" class="btn btn-outline hidden" type="button">
+          Wijzigingen ongedaan maken
+        </button>
+        <button id="btn-save" class="btn btn-primary btn-lg" type="button" disabled>
+          Opslaan in huisje
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
