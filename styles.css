@@ -788,6 +788,43 @@ body {
   padding: 16px;
 }
 
+.room-name-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.room-name-label {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.room-name-input {
+  flex: 1;
+  min-width: 210px;
+  max-width: 340px;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  padding: 8px 12px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  min-height: 42px;
+  color: var(--text);
+}
+
+.room-name-input:focus {
+  outline: none;
+  border-color: var(--navy);
+}
+
 .window-list {
   display: flex;
   flex-direction: column;

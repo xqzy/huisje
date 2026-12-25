@@ -5,7 +5,9 @@
   'use strict';
 
   const MAX_WINDOWS = 5;
+  const MAX_NAME_BYTES = 24;
   const MINUTES_PER_DAY = 1440;
+  const LOCAL_NAMES_KEY = 'huisje_room_names_v1';
 
   // Common Arduino Uno & USB-Serial adapter Vendor IDs for smart filtering
   const ARDUINO_USB_FILTERS = [
@@ -34,6 +36,7 @@
     return {
       cycleSeconds: 428,
       fastDaytime: true,
+      names: ROOMS.map((r) => r.name),
       groups: [
         [{ on: 23 * 60 + 10, off: 23 * 60 + 30 }], // 0: Slaapkamer
         [{ on: 19 * 60 + 30, off: 23 * 60 + 5 }],  // 1: Woonkamer (lamp)
@@ -65,8 +68,62 @@
     return {
       cycleSeconds: cfg.cycleSeconds,
       fastDaytime: Boolean(cfg.fastDaytime),
+      names: (cfg.names || ROOMS.map((r) => r.name)).map((n, i) =>
+        typeof n === 'string' ? n : ROOMS[i].name
+      ),
       groups: cfg.groups.map((wins) => wins.map((w) => ({ on: w.on, off: w.off }))),
     };
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Strip control characters & cap to MAX_NAME_BYTES UTF-8 bytes without splitting characters
+  function clampNameBytes(raw) {
+    const cleaned = String(raw || '').replace(/[\r\n\t\x00-\x1f]/g, ' ');
+    const encoder = new TextEncoder();
+    let out = '';
+    let byteCount = 0;
+    for (const ch of cleaned) {
+      const len = encoder.encode(ch).length;
+      if (byteCount + len > MAX_NAME_BYTES) break;
+      out += ch;
+      byteCount += len;
+    }
+    return out;
+  }
+
+  function sanitizeNameForSave(raw) {
+    return clampNameBytes(raw).trim();
+  }
+
+  function loadLocalNamesFallback() {
+    try {
+      const raw = localStorage.getItem(LOCAL_NAMES_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === ROOMS.length) {
+        return parsed.map((n, i) => sanitizeNameForSave(n) || ROOMS[i].name);
+      }
+    } catch {}
+    return null;
+  }
+
+  function saveLocalNamesFallback(names) {
+    try {
+      localStorage.setItem(LOCAL_NAMES_KEY, JSON.stringify(names));
+    } catch {}
+  }
+
+  function getRoomName(roomId) {
+    const val = state.draftConfig.names?.[roomId];
+    return val && val.trim().length > 0 ? val : ROOMS[roomId].name;
   }
 
   function configsEqual(a, b) {
@@ -128,6 +185,7 @@
       this.queue = Promise.resolve();
       this.onUnexpectedDisconnect = null;
       this.readySeen = false;
+      this.firmwareVersion = 1;
       this.encoder = new TextEncoder();
     }
 
@@ -159,6 +217,8 @@
         try {
           const reply = await this.sendExpectLine('PING', (line) => line.startsWith('HUISJE_OK'), 1100);
           if (reply && reply.startsWith('HUISJE_OK')) {
+            const match = reply.match(/v(\d+)/);
+            this.firmwareVersion = match ? Number(match[1]) : 1;
             verified = true;
             break;
           }
@@ -368,6 +428,7 @@
 
   function parseConfigLines(lines) {
     const cfg = createDefaultConfig();
+    let sawNameLines = false;
     for (const line of lines) {
       if (line.startsWith('CYCLE ')) {
         const parts = line.split(' ');
@@ -402,7 +463,21 @@
           }
         }
         cfg.groups[idx] = wins.slice(0, MAX_WINDOWS);
+      } else if (line.startsWith('NAME ')) {
+        const rest = line.slice(5);
+        const spaceIdx = rest.indexOf(' ');
+        if (spaceIdx === -1) continue;
+        const idx = Number(rest.slice(0, spaceIdx));
+        const name = sanitizeNameForSave(rest.slice(spaceIdx + 1));
+        if (Number.isInteger(idx) && idx >= 0 && idx < ROOMS.length && name.length > 0) {
+          cfg.names[idx] = name;
+          sawNameLines = true;
+        }
       }
+    }
+    if (!sawNameLines) {
+      const fallbackNames = loadLocalNamesFallback();
+      if (fallbackNames) cfg.names = fallbackNames;
     }
     return cfg;
   }
@@ -759,6 +834,9 @@
   // ----- House Actions (Save, Reset, Test, Scrub Time) -----
 
   function hasValidationErrors() {
+    for (const name of state.draftConfig.names) {
+      if (sanitizeNameForSave(name).length === 0) return true;
+    }
     for (const wins of state.draftConfig.groups) {
       for (const w of wins) {
         if (w.on === w.off) return true;
@@ -768,14 +846,19 @@
   }
 
   async function saveToHouse() {
+    // Normalize room names before validation & saving
+    state.draftConfig.names = state.draftConfig.names.map((n) => sanitizeNameForSave(n));
     if (hasValidationErrors()) {
-      showToast('Controleer eerst de rood gemarkeerde tijden.', 'error');
+      renderRooms();
+      renderSaveBar();
+      showToast('Controleer eerst de rood gemarkeerde velden.', 'error');
       return;
     }
 
     if (state.mode === 'demo') {
       state.savedConfig = cloneConfig(state.draftConfig);
-      renderSaveBar();
+      saveLocalNamesFallback(state.savedConfig.names);
+      renderAll();
       showToast('Opgeslagen in Demo-modus! Sluit het huisje aan om echt op te slaan.', 'success');
       return;
     }
@@ -806,7 +889,20 @@
           (l) => l.startsWith(`OK_GRP ${i}`) || l.startsWith('ERR_GRP'),
           2000
         );
-        if (!grpResp.startsWith('OK_GRP')) throw new Error(`Kamer ${ROOMS[i].name} geweigerd`);
+        if (!grpResp.startsWith('OK_GRP')) throw new Error(`Ruimte ${cfg.names[i]} geweigerd`);
+      }
+
+      let namesSavedOnArduino = false;
+      if (serial.firmwareVersion >= 2) {
+        for (let i = 0; i < ROOMS.length; i++) {
+          const nameResp = await serial.sendExpectLine(
+            `SET_NAME ${i} ${cfg.names[i]}`,
+            (l) => l.startsWith(`OK_NAME ${i}`) || l.startsWith('ERR_NAME') || l === 'ERR_CMD',
+            2000
+          );
+          if (!nameResp.startsWith('OK_NAME')) throw new Error(`Naam ${cfg.names[i]} geweigerd`);
+        }
+        namesSavedOnArduino = true;
       }
 
       const saveResp = await serial.sendExpectLine(
@@ -816,14 +912,20 @@
       );
       if (saveResp !== 'OK_SAVE') throw new Error('Opslaan in geheugen mislukt');
 
+      saveLocalNamesFallback(cfg.names);
       state.savedConfig = cloneConfig(state.draftConfig);
-      showToast('Opgeslagen! Het huisje onthoudt dit schema ook zonder USB-kabel.', 'success');
+      if (namesSavedOnArduino) {
+        showToast('Opgeslagen! Het huisje onthoudt het schema en alle namen ook zonder USB-kabel.', 'success');
+      } else {
+        showToast('Schema opgeslagen! Tip: upload de nieuwste Huisje_papa.ino zodat namen ook in het huisje zelf worden bewaard.', 'success');
+      }
     } catch (err) {
       console.error('Save failed:', err);
       showToast('Opslaan mislukt. Controleer de USB-kabel en probeer opnieuw.', 'error');
     } finally {
       state.isSaving = false;
       el.btnSave.textContent = 'Opslaan in huisje';
+      renderRooms();
       renderSaveBar();
       pollArduinoStatusOnce();
     }
@@ -831,9 +933,13 @@
 
   async function resetToDefaults() {
     const confirmed = window.confirm(
-      'Weet je zeker dat je het standaard lichtschema en de standaard snelheid (7 min) wilt terugzetten?'
+      'Weet je zeker dat je het standaard lichtschema, de standaard namen en de standaard snelheid (7 min) wilt terugzetten?'
     );
     if (!confirmed) return;
+
+    try {
+      localStorage.removeItem(LOCAL_NAMES_KEY);
+    } catch {}
 
     if (state.mode === 'connected') {
       state.isSaving = true;
@@ -988,8 +1094,7 @@
       el.btnTestAll.classList.add('active');
       el.btnTestAll.textContent = 'Alle lampjes uit (stop test)';
     } else {
-      const room = ROOMS[state.testTarget];
-      el.testModeLabel.textContent = `Alleen "${room.name}" brandt nu op het huisje.`;
+      el.testModeLabel.textContent = `Alleen "${getRoomName(state.testTarget)}" brandt nu op het huisje.`;
       el.btnTestAll.classList.remove('active');
       el.btnTestAll.textContent = 'Alle lampjes aan (test)';
     }
@@ -1076,6 +1181,9 @@
 
     for (const room of ROOMS) {
       const wins = state.draftConfig.groups[room.id];
+      const rawName = state.draftConfig.names[room.id] ?? room.name;
+      const displayName = rawName.trim().length > 0 ? rawName : room.name;
+      const isNameEmpty = sanitizeNameForSave(rawName).length === 0;
       const isExpanded = state.expandedRoomId === room.id;
       const isTestingThis = state.testActive && state.testTarget === room.id;
       const isOnNow = Boolean(state.liveMask & (1 << room.id));
@@ -1094,7 +1202,7 @@
       if (isExpanded) {
         const rowsHtml =
           wins.length === 0
-            ? `<p class="muted">Deze kamer staat nu de hele dag uit. Klik op "+ Extra tijd toevoegen" om een tijd in te stellen.</p>`
+            ? `<p class="muted">Deze ruimte staat nu de hele dag uit. Klik op "+ Extra tijd toevoegen" om een tijd in te stellen.</p>`
             : wins
                 .map((w, wIdx) => {
                   const isOvernight = w.off < w.on;
@@ -1122,6 +1230,20 @@
 
         editorHtml = `
           <div class="room-editor">
+            <div class="room-name-editor">
+              <label class="room-name-label" for="room-name-input-${room.id}">Naam van deze ruimte:</label>
+              <input
+                id="room-name-input-${room.id}"
+                class="room-name-input"
+                type="text"
+                maxlength="${MAX_NAME_BYTES}"
+                value="${escapeHtml(rawName)}"
+                placeholder="${escapeHtml(room.name)}"
+                data-room="${room.id}"
+                data-field="room-name"
+              />
+              <span id="room-name-err-${room.id}" class="window-error ${isNameEmpty ? '' : 'hidden'}">Vul een naam in</span>
+            </div>
             <div class="window-list">${rowsHtml}</div>
             <div class="editor-footer">
               <div class="editor-footer-left">
@@ -1135,7 +1257,7 @@
                 }
                 ${
                   wins.length >= MAX_WINDOWS
-                    ? `<span class="hint-inline">Maximaal ${MAX_WINDOWS} tijdsblokken per kamer</span>`
+                    ? `<span class="hint-inline">Maximaal ${MAX_WINDOWS} tijdsblokken per ruimte</span>`
                     : ''
                 }
               </div>
@@ -1153,7 +1275,7 @@
             <div class="room-info">
               <div class="room-title-row">
                 <span id="bulb-${room.id}" class="bulb ${isOnNow ? 'on' : ''}" title="${isOnNow ? 'Lampje is nu aan' : 'Lampje is nu uit'}"></span>
-                <span class="room-name">${room.name}</span>
+                <span id="room-title-${room.id}" class="room-name">${escapeHtml(displayName)}</span>
                 ${room.isTv ? '<span class="tv-badge">TV-effect</span>' : ''}
               </div>
               <div class="room-controls">
@@ -1161,12 +1283,12 @@
                   ${isTestingThis ? 'Stop test' : 'Test lampje'}
                 </button>
                 <button class="btn btn-secondary btn-sm" type="button" data-action="toggle-edit" data-room="${room.id}">
-                  ${isExpanded ? 'Sluiten' : 'Wijzig tijden'}
+                  ${isExpanded ? 'Sluiten' : 'Aanpassen'}
                 </button>
               </div>
             </div>
 
-            <div class="room-timeline-wrap" data-action="toggle-edit" data-room="${room.id}" title="Klik om tijden te wijzigen">
+            <div class="room-timeline-wrap" data-action="toggle-edit" data-room="${room.id}" title="Klik om naam of tijden aan te passen">
               <div class="timeline-track">
                 ${buildTimelineSegmentsHtml(wins, room.isTv)}
                 <div id="now-${room.id}" class="timeline-now" style="left:${pct}%"></div>
@@ -1192,7 +1314,7 @@
     el.btnDiscard.classList.toggle('hidden', !dirty);
 
     if (invalid) {
-      el.saveStatusText.textContent = 'Let op: er staat een ongeldige tijd ingesteld (aan = uit).';
+      el.saveStatusText.textContent = 'Let op: er staat een lege naam of ongeldige tijd ingesteld (aan = uit).';
       el.btnSave.disabled = true;
       return;
     }
@@ -1321,10 +1443,46 @@
     }
   });
 
-  // Time input edits inside room editor
+  // Live room name editing (updates title & save bar without losing input focus)
+  el.roomsList.addEventListener('input', (e) => {
+    const input = e.target;
+    if (input.tagName !== 'INPUT' || input.dataset.field !== 'room-name') return;
+    const roomId = Number(input.dataset.room);
+    const clamped = clampNameBytes(input.value);
+    if (clamped !== input.value) {
+      input.value = clamped;
+    }
+    state.draftConfig.names[roomId] = clamped;
+
+    const titleEl = document.getElementById(`room-title-${roomId}`);
+    if (titleEl) {
+      titleEl.textContent = clamped.trim().length > 0 ? clamped : ROOMS[roomId].name;
+    }
+    const errEl = document.getElementById(`room-name-err-${roomId}`);
+    if (errEl) {
+      errEl.classList.toggle('hidden', clamped.trim().length > 0);
+    }
+    if (state.testActive && state.testTarget === roomId) {
+      renderTestBanner();
+    }
+    renderSaveBar();
+  });
+
+  // Time & room name final edits inside room editor
   el.roomsList.addEventListener('change', (e) => {
     const input = e.target;
-    if (input.tagName !== 'INPUT' || input.type !== 'time') return;
+    if (input.tagName !== 'INPUT') return;
+
+    if (input.dataset.field === 'room-name') {
+      const roomId = Number(input.dataset.room);
+      const cleaned = sanitizeNameForSave(input.value);
+      input.value = cleaned;
+      state.draftConfig.names[roomId] = cleaned;
+      renderSaveBar();
+      return;
+    }
+
+    if (input.type !== 'time') return;
     const roomId = Number(input.dataset.room);
     const winIdx = Number(input.dataset.win);
     const field = input.dataset.field;
